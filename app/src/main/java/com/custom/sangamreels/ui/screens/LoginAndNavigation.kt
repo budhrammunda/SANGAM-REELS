@@ -88,7 +88,7 @@ data class SangamVideoPost(
     val title: String,
     val creator: String,
     val platform: PlatformStyle,
-    val videoUrl: String,
+    val videoUri: String,
     val likes: Int = 120
 )
 
@@ -116,7 +116,7 @@ private val SampleVideos = listOf(
         title = "YouTube Style Video • Sangam Creator",
         creator = "Sangam Studio YT",
         platform = PlatformStyle.YOUTUBE,
-        videoUrl = "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+        videoUri = "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
         likes = 340
     ),
     SangamVideoPost(
@@ -124,7 +124,7 @@ private val SampleVideos = listOf(
         title = "Instagram Style Reel • Sangam Vibes",
         creator = "@sangam.reels",
         platform = PlatformStyle.INSTAGRAM,
-        videoUrl = "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
+        videoUri = "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
         likes = 720
     ),
     SangamVideoPost(
@@ -132,7 +132,7 @@ private val SampleVideos = listOf(
         title = "Facebook Style Post • Sangam Parivar",
         creator = "Sangam Community Page",
         platform = PlatformStyle.FACEBOOK,
-        videoUrl = "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4",
+        videoUri = "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4",
         likes = 215
     )
 )
@@ -317,7 +317,7 @@ private fun PlatformVideoCard(
                                     errorMsg = "Video play nahi ho paaya ($what/$extra). Phone gallery se video chunein ya data check karein."
                                     true
                                 }
-                                setVideoURI(Uri.parse(post.videoUrl))
+                                setVideoURI(Uri.parse(post.videoUri))
                             }
                         },
                         modifier = Modifier
