@@ -1,9 +1,15 @@
 package com.custom.sangamreels.ui.screens
 
+import android.content.Intent
 import android.net.Uri
+import android.speech.RecognizerIntent
 import android.widget.MediaController
 import android.widget.VideoView
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,50 +20,76 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import java.util.Locale
+
+enum class PlatformStyle(
+    val label: String,
+    val badgeColor: Color,
+    val actionIdle: String,
+    val actionDone: String
+) {
+    YOUTUBE("YouTube", Color(0xFFEF4444), "Subscribe", "Subscribed"),
+    INSTAGRAM("Instagram", Color(0xFFEC4899), "Follow", "Following"),
+    FACEBOOK("Facebook", Color(0xFF3B82F6), "Add Friend", "Friends")
+}
 
 data class SangamVideoPost(
     val id: String,
     val title: String,
     val creator: String,
-    val videoUrl: String
+    val platform: PlatformStyle,
+    val videoUrl: String,
+    val likes: Int = 120
 )
 
 private val SangamDarkScheme = darkColorScheme(
@@ -80,22 +112,28 @@ private val SangamLightScheme = lightColorScheme(
 
 private val SampleVideos = listOf(
     SangamVideoPost(
-        id = "v1",
-        title = "Sangam Spotlight Video 1",
-        creator = "Sangam Creator • YouTube Style",
-        videoUrl = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"
+        id = "yt_1",
+        title = "YouTube Style Video • Sangam Creator",
+        creator = "Sangam Studio YT",
+        platform = PlatformStyle.YOUTUBE,
+        videoUrl = "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+        likes = 340
     ),
     SangamVideoPost(
-        id = "v2",
-        title = "Sangam Spotlight Video 2",
-        creator = "Sangam Reel • Instagram Style",
-        videoUrl = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4"
+        id = "ig_2",
+        title = "Instagram Style Reel • Sangam Vibes",
+        creator = "@sangam.reels",
+        platform = PlatformStyle.INSTAGRAM,
+        videoUrl = "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
+        likes = 720
     ),
     SangamVideoPost(
-        id = "v3",
-        title = "Sangam Status Clip 3",
-        creator = "Sangam Status • Facebook Style",
-        videoUrl = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4"
+        id = "fb_3",
+        title = "Facebook Style Post • Sangam Parivar",
+        creator = "Sangam Community Page",
+        platform = PlatformStyle.FACEBOOK,
+        videoUrl = "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4",
+        likes = 215
     )
 )
 
@@ -202,48 +240,213 @@ fun LoginGateScreen(
 }
 
 @Composable
-private fun SangamVideoBox(
-    videoUrl: String,
+private fun PlatformVideoCard(
+    post: SangamVideoPost,
     height: Dp,
-    autoStart: Boolean
+    isPlayingNow: Boolean,
+    onPlayClick: () -> Unit
 ) {
-    AndroidView(
-        factory = { ctx ->
-            VideoView(ctx).apply {
-                val controller = MediaController(ctx)
-                controller.setAnchorView(this)
-                setMediaController(controller)
-                try {
-                    setVideoURI(Uri.parse(videoUrl))
-                    setOnPreparedListener { mp ->
-                        mp.isLooping = true
-                        if (autoStart) {
-                            start()
+    var scale by remember { mutableFloatStateOf(1f) }
+    var showControls by remember { mutableStateOf(false) }
+    var selectedQuality by remember { mutableStateOf("4K") }
+    var isBuffering by remember { mutableStateOf(true) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+    var liked by remember { mutableStateOf(false) }
+    var connected by remember { mutableStateOf(false) }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(height)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF1E2235), Color(0xFF0D0F17))
+                        )
+                    )
+                    .pointerInput(Unit) {
+                        detectTransformGestures { _, _, zoom, _ ->
+                            scale = (scale * zoom).coerceIn(1f, 3.5f)
                         }
                     }
-                } catch (_: Exception) {
+                    .clickable {
+                        if (!isPlayingNow) {
+                            onPlayClick()
+                        } else {
+                            showControls = !showControls
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    color = post.platform.badgeColor,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(10.dp)
+                ) {
+                    Text(
+                        text = "${post.platform.label} Mode",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+
+                if (isPlayingNow) {
+                    AndroidView(
+                        factory = { ctx ->
+                            VideoView(ctx).apply {
+                                val controller = MediaController(ctx)
+                                controller.setAnchorView(this)
+                                setMediaController(controller)
+                                setOnPreparedListener { mp ->
+                                    isBuffering = false
+                                    errorMsg = null
+                                    mp.isLooping = true
+                                    start()
+                                }
+                                setOnErrorListener { _, what, extra ->
+                                    isBuffering = false
+                                    errorMsg = "Video play nahi ho paaya ($what/$extra). Phone gallery se video chunein ya data check karein."
+                                    true
+                                }
+                                setVideoURI(Uri.parse(post.videoUrl))
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer(scaleX = scale, scaleY = scale)
+                    )
+
+                    if (isBuffering && errorMsg == null) {
+                        Surface(
+                            color = Color.Black.copy(alpha = 0.7f),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(
+                                text = "Starting ${post.platform.label} Player...",
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+
+                    if (errorMsg != null) {
+                        Text(
+                            text = errorMsg!!,
+                            color = Color(0xFFF59E0B),
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
+
+                    if (showControls) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(10.dp)
+                        ) {
+                            listOf("4K", "1080p", "720p", "Auto").forEach { q ->
+                                FilterChip(
+                                    selected = selectedQuality == q,
+                                    onClick = { selectedQuality = q },
+                                    label = { Text(q) }
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Surface(
+                            color = post.platform.badgeColor,
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.size(64.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.PlayArrow,
+                                    contentDescription = "Play",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(36.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Play ${post.platform.label} Video ($selectedQuality)",
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
-        },
-        update = { view ->
-            try {
-                if (autoStart && !view.isPlaying) {
-                    view.start()
+
+            if (!isPlayingNow || showControls) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = post.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = post.creator,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                        }
+
+                        Button(
+                            onClick = { connected = !connected },
+                            colors = ButtonDefaults.buttonColors(containerColor = post.platform.badgeColor)
+                        ) {
+                            Text(if (connected) post.platform.actionDone else post.platform.actionIdle)
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        FilterChip(
+                            selected = liked,
+                            onClick = { liked = !liked },
+                            label = { Text("Like (${post.likes + if (liked) 1 else 0})") },
+                            leadingIcon = {
+                                Icon(Icons.Default.Favorite, contentDescription = "Like")
+                            }
+                        )
+                        Text(
+                            text = "Pinch to Zoom",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                        )
+                    }
                 }
-            } catch (_: Exception) {
             }
-        },
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(height)
-            .background(Color.Black)
-    )
+        }
+    }
 }
 
 @Composable
 private fun VideoListFeed(
     posts: List<SangamVideoPost>,
-    videoHeight: Dp
+    activeVideoId: String,
+    onSelectActiveVideo: (String) -> Unit
 ) {
     LazyColumn(
         contentPadding = PaddingValues(12.dp),
@@ -251,33 +454,17 @@ private fun VideoListFeed(
         modifier = Modifier.fillMaxSize()
     ) {
         items(posts, key = { it.id }) { post ->
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column {
-                    SangamVideoBox(
-                        videoUrl = post.videoUrl,
-                        height = videoHeight,
-                        autoStart = true
-                    )
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(
-                            text = post.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = post.creator,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                    }
-                }
+            val cardHeight = when (post.platform) {
+                PlatformStyle.YOUTUBE -> 230.dp
+                PlatformStyle.INSTAGRAM -> 420.dp
+                PlatformStyle.FACEBOOK -> 280.dp
             }
+            PlatformVideoCard(
+                post = post,
+                height = cardHeight,
+                isPlayingNow = activeVideoId == post.id,
+                onPlayClick = { onSelectActiveVideo(post.id) }
+            )
         }
     }
 }
@@ -288,92 +475,21 @@ fun SangamMainShell(
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var darkMode by remember { mutableStateOf(true) }
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedPlatformFilter by remember { mutableStateOf<PlatformStyle?>(null) }
+    val videoList = remember { mutableStateListOf<SangamVideoPost>().apply { addAll(SampleVideos) } }
+    var activeVideoId by remember { mutableStateOf("yt_1") }
 
-    MaterialTheme(colorScheme = if (darkMode) SangamDarkScheme else SangamLightScheme) {
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
-            bottomBar = {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                    NavigationBarItem(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
-                        icon = { Icon(Icons.Default.Home, contentDescription = "Home") },
-                        label = { Text("Home") }
-                    )
-                    NavigationBarItem(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
-                        icon = { Icon(Icons.Default.Movie, contentDescription = "Reels") },
-                        label = { Text("Reels") }
-                    )
-                    NavigationBarItem(
-                        selected = selectedTab == 2,
-                        onClick = { selectedTab = 2 },
-                        icon = { Icon(Icons.Default.Add, contentDescription = "Create") },
-                        label = { Text("Create") }
-                    )
-                    NavigationBarItem(
-                        selected = selectedTab == 3,
-                        onClick = { selectedTab = 3 },
-                        icon = { Icon(Icons.Default.PlayCircle, contentDescription = "Status") },
-                        label = { Text("Status") }
-                    )
-                    NavigationBarItem(
-                        selected = selectedTab == 4,
-                        onClick = { selectedTab = 4 },
-                        icon = { Icon(Icons.Default.Person, contentDescription = "Profile") },
-                        label = { Text("Profile") }
-                    )
-                }
-            }
-        ) { innerPadding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            ) {
-                when (selectedTab) {
-                    0 -> VideoListFeed(posts = SampleVideos, videoHeight = 240.dp)
-                    1 -> VideoListFeed(posts = SampleVideos.reversed(), videoHeight = 360.dp)
-                    2 -> Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Create (+) & Live Ready",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                    }
-                    3 -> VideoListFeed(posts = SampleVideos, videoHeight = 260.dp)
-                    else -> Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Text(
-                            text = "Profile & Settings",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Button(
-                            onClick = { darkMode = !darkMode },
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
-                        ) {
-                            Text(if (darkMode) "Switch to Light Mode" else "Switch to Dark Mode")
-                        }
-                        Spacer(modifier = Modifier.height(10.dp))
-                        OutlinedButton(onClick = onLogout) {
-                            Text("Logout (Login Again)")
-                        }
-                    }
-                }
-            }
+    val voiceLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val spoken = result.data
+            ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            ?.firstOrNull()
+        if (!spoken.isNullOrBlank()) {
+            searchQuery = spoken
         }
     }
-}
+
+    val pickLocalVideoLauncher = rememberLauncherForActivityResult(
+  
