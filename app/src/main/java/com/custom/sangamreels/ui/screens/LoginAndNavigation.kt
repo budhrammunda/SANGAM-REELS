@@ -1,12 +1,11 @@
 package com.custom.sangamreels.ui.screens
 
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.speech.RecognizerIntent
 import android.widget.MediaController
 import android.widget.VideoView
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -65,6 +64,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.Dp
@@ -314,7 +314,7 @@ private fun PlatformVideoCard(
                                 }
                                 setOnErrorListener { _, what, extra ->
                                     isBuffering = false
-                                    errorMsg = "Video play nahi ho paaya ($what/$extra). Phone gallery se video chunein ya data check karein."
+                                    errorMsg = "Video play nahi ho paaya ($what/$extra). Data check karein."
                                     true
                                 }
                                 setVideoURI(Uri.parse(post.videoUri))
@@ -473,6 +473,7 @@ private fun VideoListFeed(
 fun SangamMainShell(
     onLogout: () -> Unit = {}
 ) {
+    val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) }
     var darkMode by remember { mutableStateOf(true) }
     var searchQuery by remember { mutableStateOf("") }
@@ -480,16 +481,10 @@ fun SangamMainShell(
     val videoList = remember { mutableStateListOf<SangamVideoPost>().apply { addAll(SampleVideos) } }
     var activeVideoId by remember { mutableStateOf("yt_1") }
 
-    val voiceLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        val spoken = result.data
-            ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-            ?.firstOrNull()
-        if (!spoken.isNullOrBlank()) {
-            searchQuery = spoken
-        }
-    }
-
-    val pickLocalVideoLauncher = rememberLauncherForActivityResult(
-  
+    val filteredVideos = remember(searchQuery, selectedPlatformFilter, videoList.size) {
+        videoList.filter { post ->
+            val matchesPlatform = selectedPlatformFilter == null || post.platform == selectedPlatformFilter
+            val matchesQuery = searchQuery.isBlank() ||
+                post.title.contains(searchQuery, ignoreCase = true) ||
+                post.creator.contains(searchQuery, ignoreCase = true) ||
+                post.platform.label.contains(searchQu
