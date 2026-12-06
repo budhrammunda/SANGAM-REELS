@@ -1,7 +1,6 @@
 package com.custom.sangamreels.ui.screens
 
 import android.content.Intent
-import android.net.Uri
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,31 +19,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.CameraRear
-import androidx.compose.material.icons.filled.Chat
-import androidx.compose.material.icons.filled.Comment
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Send
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.VideoCall
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -55,11 +39,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -68,19 +50,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.custom.sangamreels.model.PlatformStyle
 import com.custom.sangamreels.state.SangamAppState
 import com.custom.sangamreels.ui.components.FullScreenMediaPlayer
 import com.custom.sangamreels.ui.components.PinchZoomBox
-import com.custom.sangamreels.ui.components.ZoomablePhotoDialog
 import java.util.Locale
 
 @Composable
@@ -215,7 +192,6 @@ fun SangamMainShell(appState: SangamAppState) {
                     .background(MaterialTheme.colorScheme.surface)
                     .padding(top = 8.dp, start = 12.dp, end = 12.dp, bottom = 6.dp)
             ) {
-                // Lightly tucked Live bar along the top edge
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -348,10 +324,14 @@ fun SangamMainShell(appState: SangamAppState) {
         ) {
             when (selectedTab) {
                 0 -> HomeFeedTab(appState = appState)
-                1 -> ReelsFeedTab(appState = appState, onNextReel = {
-                    // Ready for vertical pager progression
-                })
-                2 -> CreateContentTab(appState = appState, onCreated = { selectedTab = 0 })
+                1 -> ReelsFeedTab(
+                    appState = appState,
+                    onNextReel = {}
+                )
+                2 -> CreateContentTab(
+                    appState = appState,
+                    onCreated = { selectedTab = 0 }
+                )
                 3 -> StatusFeedTab(appState = appState)
                 4 -> ProfileAndSettingsTab(
                     appState = appState,
@@ -436,7 +416,8 @@ private fun HomeFeedTab(appState: SangamAppState) {
             )
         }
 
-        items(filtered, key = { it.id }) { item ->
+        items(filtered.size, key = { idx -> filtered[idx].id }) { index ->
+            val item = filtered[index]
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = RoundedCornerShape(14.dp),
@@ -445,7 +426,6 @@ private fun HomeFeedTab(appState: SangamAppState) {
                     .padding(horizontal = 12.dp)
             ) {
                 Column {
-                    // Title stays hidden during active full-screen playback
                     if (item.isPhoto) {
                         PinchZoomBox(
                             modifier = Modifier
@@ -468,4 +448,41 @@ private fun HomeFeedTab(appState: SangamAppState) {
                             onQualityChange = { appState.setVideoQuality(it) },
                             onVideoEnded = {},
                             modifier = Modifier
-                     
+                                .fillMaxWidth()
+                                .height(260.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(
+                            text = item.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = item.creatorName,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ReelsFeedTab(
+    appState: SangamAppState,
+    onNextReel: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = "SANGAM REELS",
+            style = M
