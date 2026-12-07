@@ -1,9 +1,9 @@
 package com.custom.sangamreels.ui.screens
 
+import android.media.AudioManager
 import android.net.Uri
 import android.widget.MediaController
 import android.widget.VideoView
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -71,92 +73,16 @@ val SampleVideos = listOf(
 )
 
 @Composable
-private fun LiveMotionStage(
-    accentColor: Color,
-    title: String,
-    quality: String,
-    isPlaying: Boolean,
-    zoomScale: Float
-) {
-    val infiniteTransition = rememberInfiniteTransition(label = "sangam_motion")
-    val pulse by infiniteTransition.animateFloat(
-        initialValue = 0.92f,
-        targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse"
-    )
-    val shift by infiniteTransition.animateFloat(
-        initialValue = -18f,
-        targetValue = 18f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1800, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "shift"
-    )
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .graphicsLayer(
-                scaleX = zoomScale * (if (isPlaying) pulse else 1f),
-                scaleY = zoomScale * (if (isPlaying) pulse else 1f),
-                translationX = if (isPlaying) shift else 0f
-            )
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        accentColor.copy(alpha = 0.42f),
-                        Color(0xFF171A26),
-                        Color(0xFF0D0F17)
-                    )
-                )
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.padding(16.dp)
-        ) {
-            Surface(color = Color.Black.copy(alpha = 0.55f), shape = RoundedCornerShape(20.dp)) {
-                Text(
-                    text = if (isPlaying) "● PLAYING ($quality)" else "PAUSED ($quality)",
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                )
-            }
-            Text(
-                text = title,
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.titleMedium
-            )
-            Text(
-                text = "Tap to Toggle Play/Pause • Pinch to Zoom",
-                color = Color.White.copy(alpha = 0.8f),
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
-    }
-}
-
-@Composable
-private fun PlatformVideoCard(
+fun PlatformVideoCard(
     post: SangamVideoPost,
     height: Dp,
     isPlayingNow: Boolean,
     onPlayClick: () -> Unit
 ) {
+    val context = LocalContext.current
     var scale by remember { mutableFloatStateOf(1f) }
     var showControls by remember { mutableStateOf(false) }
     var selectedQuality by remember { mutableStateOf("Auto") }
-    var streamReady by remember { mutableStateOf(false) }
     var liked by remember { mutableStateOf(false) }
     var connected by remember { mutableStateOf(false) }
 
@@ -170,59 +96,54 @@ private fun PlatformVideoCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(height)
-                    .background(Color(0xFF0D0F17))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF1E2235), Color(0xFF0D0F17))))
                     .pointerInput(Unit) {
                         detectTransformGestures { _, _, zoom, _ ->
                             scale = (scale * zoom).coerceIn(1f, 3.5f)
                         }
                     }
                     .clickable {
-                        if (!isPlayingNow) {
-                            streamReady = false
-                            onPlayClick()
-                        } else {
-                            showControls = !showControls
-                        }
+                        if (!isPlayingNow) onPlayClick() else showControls = !showControls
                     },
                 contentAlignment = Alignment.Center
             ) {
-                LiveMotionStage(
-                    accentColor = post.platform.badgeColor,
-                    title = post.title,
-                    quality = selectedQuality,
-                    isPlaying = isPlayingNow,
-                    zoomScale = scale
-                )
-
                 if (isPlayingNow) {
                     key(post.id, post.videoUri) {
                         AndroidView(
                             factory = { ctx ->
                                 VideoView(ctx).apply {
+                                    setZOrderOnTop(true)
                                     val controller = MediaController(ctx)
                                     controller.setAnchorView(this)
                                     setMediaController(controller)
                                     setOnPreparedListener { mp ->
-                                        streamReady = true
                                         mp.isLooping = true
+                                        mp.setVolume(1f, 1f)
                                         start()
-                                    }
-                                    setOnErrorListener { _, _, _ ->
-                                        streamReady = false
-                                        true
                                     }
                                     setVideoURI(Uri.parse(post.videoUri))
                                     requestFocus()
+                                    start()
                                 }
                             },
                             modifier = Modifier
                                 .fillMaxSize()
-                                .graphicsLayer(
-                                    scaleX = scale,
-                                    scaleY = scale,
-                                    alpha = if (streamReady) 1f else 0f
-                                )
+                                .graphicsLayer(scaleX = scale, scaleY = scale)
                         )
+                    }
+                } else {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Surface(
+                            color = post.platform.badgeColor,
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.size(64.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.PlayArrow, "Play", tint = Color.White, modifier = Modifier.size(36.dp))
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text("Play ${post.platform.label} Video ($selectedQuality)", color = Color.White, fontWeight = FontWeight.SemiBold)
                     }
                 }
 
@@ -240,21 +161,43 @@ private fun PlatformVideoCard(
                     )
                 }
 
-                Surface(
-                    color = Color.Black.copy(alpha = 0.65f),
-                    shape = RoundedCornerShape(50),
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(10.dp)
-                        .size(44.dp)
-                        .clickable { onPlayClick() }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = if (isPlayingNow) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = "Play/Pause",
-                            tint = Color.White
-                        )
+                    Surface(
+                        color = Color.Black.copy(alpha = 0.7f),
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clickable {
+                                val audioManager = context.getSystemService(android.content.Context.AUDIO_SERVICE) as AudioManager
+                                audioManager.adjustStreamVolume(
+                                    AudioManager.STREAM_MUSIC,
+                                    AudioManager.ADJUST_RAISE,
+                                    AudioManager.FLAG_SHOW_UI
+                                )
+                            }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.VolumeUp, "Volume", tint = Color.White)
+                        }
+                    }
+
+                    Surface(
+                        color = Color.Black.copy(alpha = 0.7f),
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clickable { onPlayClick() }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (isPlayingNow) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                contentDescription = "Play/Pause",
+                                tint = Color.White
+                            )
+                        }
                     }
                 }
 
