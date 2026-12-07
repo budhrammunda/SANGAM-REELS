@@ -49,7 +49,7 @@ val SampleVideos = listOf(
         title = "YouTube Video • Sangam Creator Studio",
         creator = "@sangam_studio_yt",
         platform = PlatformStyle.YOUTUBE,
-        videoUri = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+        videoUri = "https://assets.mixkit.co/videos/preview/mixkit-waves-in-the-water-1164-large.mp4",
         likes = 340
     ),
     SangamVideoPost(
@@ -57,7 +57,7 @@ val SampleVideos = listOf(
         title = "Instagram Reel • Sangam Nagpuri Vibes",
         creator = "@sangam.reels",
         platform = PlatformStyle.INSTAGRAM,
-        videoUri = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
+        videoUri = "https://assets.mixkit.co/videos/preview/mixkit-tree-with-yellow-flowers-1173-large.mp4",
         likes = 720
     ),
     SangamVideoPost(
@@ -65,23 +65,23 @@ val SampleVideos = listOf(
         title = "Facebook Video • Sangam Community Live",
         creator = "@sangam_community",
         platform = PlatformStyle.FACEBOOK,
-        videoUri = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4",
+        videoUri = "https://assets.mixkit.co/videos/preview/mixkit-mother-with-her-little-daughter-eating-a-marshmallow-in-nature-39764-large.mp4",
         likes = 215
     ),
     SangamVideoPost(
         id = "yt_4",
-        title = "YouTube Shorts • Korba Vlog HD",
+        title = "YouTube Shorts • Nature & Music HD",
         creator = "@budhram_vlogs_yt",
         platform = PlatformStyle.YOUTUBE,
-        videoUri = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoy.mp4",
+        videoUri = "https://assets.mixkit.co/videos/preview/mixkit-going-down-a-curved-highway-through-a-mountain-range-41576-large.mp4",
         likes = 510
     ),
     SangamVideoPost(
         id = "fb_5",
-        title = "Facebook Watch • Desi Music & Status",
+        title = "Facebook Watch • Sunset & Beats",
         creator = "@sangam_parivar_fb",
         platform = PlatformStyle.FACEBOOK,
-        videoUri = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4",
+        videoUri = "https://assets.mixkit.co/videos/preview/mixkit-aerial-view-of-city-traffic-at-night-11-large.mp4",
         likes = 430
     )
 )
@@ -130,6 +130,8 @@ fun PlatformVideoCard(
     var saved by remember { mutableStateOf(false) }
     var isMuted by remember { mutableStateOf(false) }
     var quality by remember { mutableStateOf("Auto") }
+    var isLoading by remember { mutableStateOf(true) }
+    var playerError by remember { mutableStateOf<String?>(null) }
     var showComments by remember { mutableStateOf(false) }
     var commentDraft by remember { mutableStateOf("") }
     val comments = remember { mutableStateListOf("Mast video hai bhai!", "Full HD chal raha hai!") }
@@ -147,33 +149,26 @@ fun PlatformVideoCard(
             .clickable { onPlayClick() },
         contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            post.platform.badgeColor.copy(alpha = 0.32f),
-                            Color(0xFF10131C),
-                            Color.Black
-                        )
-                    )
-                )
-        )
-
         if (isPlayingNow) {
             key(post.id, post.videoUri) {
                 AndroidView(
                     factory = { ctx ->
                         VideoView(ctx).apply {
                             setOnPreparedListener { mp ->
+                                isLoading = false
+                                playerError = null
                                 mp.isLooping = true
                                 val vol = if (isMuted) 0f else 1f
                                 mp.setVolume(vol, vol)
                                 start()
                             }
+                            setOnErrorListener { _, what, extra ->
+                                isLoading = false
+                                playerError = "Stream Error ($what/$extra)"
+                                true
+                            }
                             setVideoURI(Uri.parse(post.videoUri))
-                            start()
+                            requestFocus()
                         }
                     },
                     onRelease = { view ->
@@ -186,6 +181,19 @@ fun PlatformVideoCard(
                         .fillMaxSize()
                         .graphicsLayer(scaleX = scale, scaleY = scale)
                 )
+            }
+
+            if (isLoading && playerError == null) {
+                CircularProgressIndicator(color = post.platform.badgeColor)
+            }
+            if (playerError != null) {
+                Surface(color = Color.Black.copy(alpha = 0.78f), shape = RoundedCornerShape(10.dp)) {
+                    Text(
+                        text = playerError!!,
+                        color = Color(0xFFF59E0B),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
             }
         } else {
             Surface(
@@ -240,7 +248,7 @@ fun PlatformVideoCard(
             }
         }
 
-        // Right-Side Instagram-Style Action Stack (Like, Comment, Share, Save, Sound)
+        // Right-Side Instagram-Style Action Stack
         Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
@@ -281,7 +289,7 @@ fun PlatformVideoCard(
             )
         }
 
-        // Bottom-Left Creator, Platform Follow/Subscribe/Add Friend & Title Overlay
+        // Bottom-Left Creator & Title Overlay
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
@@ -330,7 +338,6 @@ fun PlatformVideoCard(
             )
         }
 
-        // Quick Comment Box Overlay
         if (showComments) {
             Surface(
                 color = Color(0xFF171A26).copy(alpha = 0.96f),
