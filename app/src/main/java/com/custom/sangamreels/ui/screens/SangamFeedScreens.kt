@@ -68,6 +68,59 @@ private fun SettingActionRow(title: String, subtitle: String, onClick: () -> Uni
 }
 
 @Composable
+private fun FriendsAndCommunityStatusHub(
+    videos: List<SangamVideoPost>,
+    activeVideoId: String,
+    onSelectActiveVideo: (String) -> Unit
+) {
+    val friendStatuses = remember {
+        listOf(
+            SangamVideoPost("st_f1", "Friend Video Status • Korba Meet", "Friend: Aman Korba", PlatformStyle.FACEBOOK, SampleVideos[2].videoUri, 84),
+            SangamVideoPost("st_f2", "Follower Reel Status • Nagpuri Beat", "Follower: Riya Vibes", PlatformStyle.INSTAGRAM, SampleVideos[1].videoUri, 156),
+            SangamVideoPost("st_f3", "Subscriber Video Status • Live Studio", "Subscriber: Sangam Studio YT", PlatformStyle.YOUTUBE, SampleVideos[0].videoUri, 210)
+        )
+    }
+    var statusNote by remember { mutableStateOf("") }
+    val statusList = remember { mutableStateListOf("Aaj ka Status: Sangam Reels live chal raha hai!") }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Friends, Followers & Subscribers Status", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Apna Status Update Likhein", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = statusNote,
+                        onValueChange = { statusNote = it },
+                        placeholder = { Text("Status / comment likhein...") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(onClick = {
+                        if (statusNote.isNotBlank()) {
+                            statusList.add(0, statusNote.trim())
+                            statusNote = ""
+                        }
+                    }) { Text("Post") }
+                }
+                statusList.take(3).forEach { line ->
+                    Text("• $line", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                }
+            }
+        }
+
+        (friendStatuses + videos).forEach { post ->
+            VideoListFeed(
+                posts = listOf(post),
+                activeVideoId = activeVideoId,
+                onSelectActiveVideo = onSelectActiveVideo
+            )
+        }
+    }
+}
+
+@Composable
 fun SangamMainScreenContent(
     darkMode: Boolean,
     onToggleDarkMode: () -> Unit,
@@ -152,7 +205,7 @@ fun SangamMainScreenContent(
                             if (goToReels) onSelectTab(1) else onSelectTab(0)
                         }
                     )
-                    3 -> VideoListFeed(videos, activeVideoId, onSelectActiveVideo)
+                    3 -> FriendsAndCommunityStatusHub(videos, activeVideoId, onSelectActiveVideo)
                     else -> {
                         when {
                             showProfileEditor -> SangamProfileEditorSheet(
