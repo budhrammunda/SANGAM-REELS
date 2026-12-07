@@ -78,17 +78,10 @@ private fun PlatformVideoCard(
     var scale by remember { mutableFloatStateOf(1f) }
     var showControls by remember { mutableStateOf(false) }
     var selectedQuality by remember { mutableStateOf("Auto") }
-    var isBuffering by remember { mutableStateOf(true) }
+    var isBuffering by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var liked by remember { mutableStateOf(false) }
     var connected by remember { mutableStateOf(false) }
-
-    LaunchedEffect(isPlayingNow, post.videoUri) {
-        if (isPlayingNow) {
-            isBuffering = true
-            errorMsg = null
-        }
-    }
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -107,7 +100,13 @@ private fun PlatformVideoCard(
                         }
                     }
                     .clickable {
-                        if (!isPlayingNow) onPlayClick() else showControls = !showControls
+                        if (!isPlayingNow) {
+                            isBuffering = true
+                            errorMsg = null
+                            onPlayClick()
+                        } else {
+                            showControls = !showControls
+                        }
                     },
                 contentAlignment = Alignment.Center
             ) {
@@ -126,34 +125,35 @@ private fun PlatformVideoCard(
                 }
 
                 if (isPlayingNow) {
-                    AndroidView(
-                        factory = { ctx ->
-                            VideoView(ctx).apply {
-                                val controller = MediaController(ctx)
-                                controller.setAnchorView(this)
-                                setMediaController(controller)
-                                setOnPreparedListener { mp ->
-                                    isBuffering = false
-                                    errorMsg = null
-                                    mp.isLooping = true
+                    key(post.id, post.videoUri) {
+                        AndroidView(
+                            factory = { ctx ->
+                                VideoView(ctx).apply {
+                                    val controller = MediaController(ctx)
+                                    controller.setAnchorView(this)
+                                    setMediaController(controller)
+                                    setOnPreparedListener { mp ->
+                                        isBuffering = false
+                                        errorMsg = null
+                                        mp.isLooping = true
+                                        start()
+                                    }
+                                    setOnErrorListener { _, what, extra ->
+                                        isBuffering = false
+                                        errorMsg = "Video play nahi ho paya ($what/$extra). Net check karein."
+                                        true
+                                    }
+                                    setVideoURI(Uri.parse(post.videoUri))
+                                    requestFocus()
                                     start()
                                 }
-                                setOnErrorListener { _, what, extra ->
-                                    isBuffering = false
-                                    errorMsg = "Video play nahi ho paya ($what/$extra). Net check karein."
-                                    true
-                                }
-                            }
-                        },
-                        update = { view ->
-                            view.setVideoURI(Uri.parse(post.videoUri))
-                            view.start()
-                        },
-                        modifier = Modifier.fillMaxSize().graphicsLayer(scaleX = scale, scaleY = scale)
-                    )
+                            },
+                            modifier = Modifier.fillMaxSize().graphicsLayer(scaleX = scale, scaleY = scale)
+                        )
+                    }
 
                     if (isBuffering && errorMsg == null) {
-                        Surface(color = Color.Black.copy(alpha = 0.7f), shape = RoundedCornerShape(10.dp)) {
+                        Surface(color = Color.Black.copy(alpha = 0.75f), shape = RoundedCornerShape(10.dp)) {
                             Text(
                                 text = "Starting ${post.platform.label} Player...",
                                 color = Color.White,
