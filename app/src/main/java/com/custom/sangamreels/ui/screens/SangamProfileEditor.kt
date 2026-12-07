@@ -84,7 +84,11 @@ fun SangamProfileEditorSheet(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     OutlinedTextField(value = otpCode, onValueChange = { otpCode = it }, label = { Text("OTP (482910)") }, singleLine = true, modifier = Modifier.weight(1f))
                     Button(onClick = {
                         if (otpCode.trim() == "482910" || loginId == initialData.loginId) {
@@ -127,7 +131,7 @@ fun SangamProfileEditorSheet(
                     Text("Instagram Style Option")
                     Switch(checked = igOn, onCheckedChange = { igOn = it })
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Arrangement.CenterVertically) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Facebook Style Option")
                     Switch(checked = fbOn, onCheckedChange = { fbOn = it })
                 }
