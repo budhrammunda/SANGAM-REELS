@@ -1,14 +1,23 @@
 package com.custom.sangamreels.ui.screens
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.Uri
+import android.provider.Settings
 import android.speech.RecognizerIntent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -19,6 +28,44 @@ import java.util.Locale
 
 private val FeedDark = darkColorScheme(primary = Color(0xFF6366F1), secondary = Color(0xFFF59E0B), background = Color(0xFF0D0F17), surface = Color(0xFF171A26), onPrimary = Color.White, onSecondary = Color.Black, onBackground = Color.White, onSurface = Color.White)
 private val FeedLight = lightColorScheme(primary = Color(0xFF6366F1), secondary = Color(0xFFF59E0B), background = Color(0xFFF8FAFC), surface = Color.White)
+
+private fun isNetConnected(context: Context): Boolean {
+    return try {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val net = cm.activeNetwork ?: return false
+        val cap = cm.getNetworkCapabilities(net) ?: return false
+        cap.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    } catch (_: Exception) { false }
+}
+
+private fun launchSafe(context: Context, intent: Intent) {
+    try {
+        if (context is Activity) context.startActivity(intent)
+        else { intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); context.startActivity(intent) }
+    } catch (_: Exception) {}
+}
+
+@Composable
+private fun SettingSwitchRow(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Column(Modifier.weight(1f).padding(end = 10.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun SettingActionRow(title: String, subtitle: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { onClick() }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+        }
+        Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+    }
+}
 
 @Composable
 fun SangamMainScreenContent(
@@ -38,6 +85,16 @@ fun SangamMainScreenContent(
     onLogout: () -> Unit
 ) {
     val context = LocalContext.current
+    var profileData by remember { mutableStateOf(SangamUserProfileData()) }
+    var showProfileEditor by remember { mutableStateOf(false) }
+    var showChatHub by remember { mutableStateOf(false) }
+    var autoPlay by remember { mutableStateOf(true) }
+    var bgPlay by remember { mutableStateOf(true) }
+    var pipMode by remember { mutableStateOf(true) }
+    var keepVideoDuringCall by remember { mutableStateOf(true) }
+    var keepAudioRunning by remember { mutableStateOf(true) }
+    val netOn = isNetConnected(context)
+
     MaterialTheme(colorScheme = if (darkMode) FeedDark else FeedLight) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
@@ -47,17 +104,15 @@ fun SangamMainScreenContent(
                         OutlinedTextField(
                             value = searchQuery,
                             onValueChange = onSearchQueryChange,
-                            placeholder = { Text("Search YouTube / Instagram / Facebook...") },
+                            placeholder = { Text("Search name, channel, YT / IG / FB...") },
                             leadingIcon = { Icon(Icons.Default.Search, null) },
                             trailingIcon = {
                                 IconButton(onClick = {
-                                    try {
-                                        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
-                                        }
-                                        if (context is Activity) context.startActivity(i) else { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); context.startActivity(i) }
-                                    } catch (_: Exception) {}
+                                    val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+                                    }
+                                    launchSafe(context, i)
                                 }) { Icon(Icons.Default.Mic, null, tint = MaterialTheme.colorScheme.secondary) }
                             },
                             singleLine = true,
@@ -79,7 +134,7 @@ fun SangamMainScreenContent(
                     NavigationBarItem(selected = selectedTab == 1, onClick = { onSelectTab(1) }, icon = { Icon(Icons.Default.Movie, null) }, label = { Text("Reels") })
                     NavigationBarItem(selected = selectedTab == 2, onClick = { onSelectTab(2) }, icon = { Icon(Icons.Default.Add, null) }, label = { Text("Create") })
                     NavigationBarItem(selected = selectedTab == 3, onClick = { onSelectTab(3) }, icon = { Icon(Icons.Default.PlayCircle, null) }, label = { Text("Status") })
-                    NavigationBarItem(selected = selectedTab == 4, onClick = { onSelectTab(4) }, icon = { Icon(Icons.Default.Person, null) }, label = { Text("Profile") })
+                    NavigationBarItem(selected = selectedTab == 4, onClick = { showProfileEditor = false; showChatHub = false; onSelectTab(4) }, icon = { Icon(Icons.Default.Person, null) }, label = { Text("Profile") })
                 }
             }
         ) { pad ->
@@ -87,26 +142,63 @@ fun SangamMainScreenContent(
                 when (selectedTab) {
                     0 -> VideoListFeed(videos, activeVideoId, onSelectActiveVideo)
                     1 -> VideoListFeed(videos.filter { it.platform == PlatformStyle.INSTAGRAM }.ifEmpty { videos.reversed() }, activeVideoId, onSelectActiveVideo)
-                    2 -> Column(Modifier.fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Text("Select Platform & Add Clip ($allVideosCount)", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-                        Spacer(Modifier.height(12.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            PlatformStyle.entries.forEach { p -> FilterChip(selected = selectedPlatformFilter == p, onClick = { onSelectPlatformFilter(p) }, label = { Text(p.label) }) }
+                    2 -> SangamCreateStudioView(
+                        context = context,
+                        allVideosCount = allVideosCount,
+                        selectedPlatformFilter = selectedPlatformFilter,
+                        onSelectPlatformFilter = onSelectPlatformFilter,
+                        onPublishPost = { post, goToReels ->
+                            onAddSampleClip(post.platform)
+                            if (goToReels) onSelectTab(1) else onSelectTab(0)
                         }
-                        Spacer(Modifier.height(14.dp))
-                        Button(onClick = { onAddSampleClip(selectedPlatformFilter ?: PlatformStyle.YOUTUBE) }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary), modifier = Modifier.fillMaxWidth()) {
-                            Text("Publish ${selectedPlatformFilter?.label ?: "YouTube"} Clip")
-                        }
-                    }
+                    )
                     3 -> VideoListFeed(videos, activeVideoId, onSelectActiveVideo)
-                    else -> Column(Modifier.fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Text("Profile & Settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-                        Spacer(Modifier.height(14.dp))
-                        Button(onClick = onToggleDarkMode, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)) {
-                            Text(if (darkMode) "Switch to Light Mode" else "Switch to Dark Mode")
+                    else -> {
+                        when {
+                            showProfileEditor -> SangamProfileEditorSheet(
+                                initialData = profileData,
+                                onSaveProfile = { profileData = it },
+                                onClose = { showProfileEditor = false }
+                            )
+                            showChatHub -> SangamChatAndCallsHub(
+                                context = context,
+                                keepVideoOnCall = keepVideoDuringCall,
+                                onBack = { showChatHub = false }
+                            )
+                            else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text("${profileData.displayName} (${profileData.secondName})", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                                Text("${profileData.channelName} • ${profileData.category} • ${profileData.belongsTo} (${profileData.location})", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Button(onClick = { showProfileEditor = true }, modifier = Modifier.weight(1f)) { Text("Edit Profile / ID") }
+                                    Button(onClick = { showChatHub = true }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary), modifier = Modifier.weight(1f)) { Text("Chat & Calls") }
+                                }
+
+                                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(14.dp)) {
+                                        Text("Net, Call & Device Controls", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                        SettingActionRow("Net Status: ${if (netOn) "ON" else "OFF"}", "Open Internet / Data Settings") { launchSafe(context, Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
+                                        SettingActionRow("Phone Call Dialer", "Open phone dialer") { launchSafe(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:"))) }
+                                        SettingActionRow("Device Permissions", "Camera, Mic & App permissions") { launchSafe(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))) }
+                                    }
+                                }
+
+                                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(14.dp)) {
+                                        Text("Platform Customizer & Playback", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                        SettingSwitchRow("YouTube Mode (${if (profileData.ytEnabled) "ON" else "OFF"})", "Customize YouTube feed & buttons", profileData.ytEnabled) { profileData = profileData.copy(ytEnabled = it) }
+                                        SettingSwitchRow("Instagram Mode (${if (profileData.igEnabled) "ON" else "OFF"})", "Customize Instagram reels & buttons", profileData.igEnabled) { profileData = profileData.copy(igEnabled = it) }
+                                        SettingSwitchRow("Facebook Mode (${if (profileData.fbEnabled) "ON" else "OFF"})", "Customize Facebook feed & buttons", profileData.fbEnabled) { profileData = profileData.copy(fbEnabled = it) }
+                                        SettingSwitchRow("Watch Video While on Call", "Keep video active during call", keepVideoDuringCall) { keepVideoDuringCall = it }
+                                        SettingSwitchRow("Keep Video Audio Playing", "Keep sound running on call/chat", keepAudioRunning) { keepAudioRunning = it }
+                                        SettingSwitchRow("Auto-Play / BG / PiP", "Auto: $autoPlay • BG: $bgPlay • PiP: $pipMode", autoPlay) { autoPlay = it; bgPlay = it; pipMode = it }
+                                        SettingSwitchRow("Dark Mode", "Slate theme toggle", darkMode) { onToggleDarkMode() }
+                                        Spacer(Modifier.height(6.dp))
+                                        OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) { Text("Log out") }
+                                    }
+                                }
+                            }
                         }
-                        Spacer(Modifier.height(10.dp))
-                        OutlinedButton(onClick = onLogout) { Text("Logout (Login Again)") }
                     }
                 }
             }
