@@ -1,12 +1,9 @@
 package com.custom.sangamreels.ui.screens
 
-import android.media.AudioAttributes
-import android.media.AudioFormat
 import android.media.AudioManager
-import android.media.AudioTrack
 import android.net.Uri
+import android.widget.MediaController
 import android.widget.VideoView
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -32,11 +29,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
-import kotlin.math.PI
-import kotlin.math.sin
 
 enum class PlatformStyle(val label: String, val badgeColor: Color, val actionIdle: String, val actionDone: String) {
     YOUTUBE("YouTube", Color(0xFFEF4444), "Subscribe", "Subscribed"),
@@ -56,24 +48,24 @@ data class SangamVideoPost(
 val SampleVideos = listOf(
     SangamVideoPost(
         id = "yt_1",
-        title = "YouTube Style Video • Sangam Creator",
-        creator = "Sangam Studio YT",
+        title = "YouTube Video • Sangam Creator",
+        creator = "Channel: Sangam Studio YT",
         platform = PlatformStyle.YOUTUBE,
         videoUri = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
         likes = 340
     ),
     SangamVideoPost(
         id = "ig_2",
-        title = "Instagram Style Reel • Sangam Vibes",
-        creator = "@sangam.reels",
+        title = "Instagram Reel • Sangam Vibes",
+        creator = "ID/Channel: @sangam.reels",
         platform = PlatformStyle.INSTAGRAM,
         videoUri = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
         likes = 720
     ),
     SangamVideoPost(
         id = "fb_3",
-        title = "Facebook Style Post • Sangam Parivar",
-        creator = "Sangam Community Page",
+        title = "Facebook Video • Sangam Parivar",
+        creator = "Page/Channel: Sangam Community",
         platform = PlatformStyle.FACEBOOK,
         videoUri = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
         likes = 215
@@ -81,112 +73,20 @@ val SampleVideos = listOf(
 )
 
 @Composable
-private fun PlayableAudioEngine(isPlaying: Boolean) {
-    val scope = rememberCoroutineScope()
-
-    LaunchedEffect(isPlaying) {
-        if (!isPlaying) return@LaunchedEffect
-        val job = scope.launch(Dispatchers.Default) {
-            val sampleRate = 22050
-            val minBuf = AudioTrack.getMinBufferSize(
-                sampleRate,
-                AudioFormat.CHANNEL_OUT_MONO,
-                AudioFormat.ENCODING_PCM_16BIT
-            ).coerceAtLeast(sampleRate)
-
-            val track = try {
-                AudioTrack.Builder()
-                    .setAudioAttributes(
-                        AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_MEDIA)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                            .build()
-                    )
-                    .setAudioFormat(
-                        AudioFormat.Builder()
-                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                            .setSampleRate(sampleRate)
-                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                            .build()
-                    )
-                    .setBufferSizeInBytes(minBuf)
-                    .setTransferMode(AudioTrack.MODE_STREAM)
-                    .build()
-            } catch (_: Exception) {
-                null
-            } ?: return@launch
-
-            try {
-                track.play()
-                val freq = 440.0
-                val samples = ShortArray(sampleRate / 4)
-                var phase = 0.0
-                var ticks = 0
-                while (isActive && ticks < 24) {
-                    for (i in samples.indices) {
-                        val env = if (ticks % 4 < 2) 0.25 else 0.0
-                        samples[i] = (sin(phase) * Short.MAX_VALUE * env).toInt().toShort()
-                        phase += 2.0 * PI * freq / sampleRate
-                    }
-                    track.write(samples, 0, samples.size)
-                    ticks++
-                }
-            } catch (_: Exception) {
-            } finally {
-                try {
-                    track.stop()
-                    track.release()
-                } catch (_: Exception) {
-                }
-            }
-        }
-        try {
-            job.join()
-        } catch (_: Exception) {
-        }
-    }
-}
-
-@Composable
-private fun LiveMotionCanvas(
+private fun VideoPosterBanner(
     post: SangamVideoPost,
     quality: String,
     isPlaying: Boolean,
-    zoomScale: Float
+    statusText: String
 ) {
-    val transition = rememberInfiniteTransition(label = "sangam_reel_motion")
-    val scaleAnim by transition.animateFloat(
-        initialValue = 0.94f,
-        targetValue = 1.06f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "scale_anim"
-    )
-    val xMove by transition.animateFloat(
-        initialValue = -24f,
-        targetValue = 24f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1400, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "x_move"
-    )
-
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer(
-                scaleX = zoomScale * (if (isPlaying) scaleAnim else 1f),
-                scaleY = zoomScale * (if (isPlaying) scaleAnim else 1f),
-                translationX = if (isPlaying) xMove else 0f
-            )
             .background(
-                Brush.linearGradient(
+                Brush.verticalGradient(
                     listOf(
-                        post.platform.badgeColor.copy(alpha = 0.65f),
-                        Color(0xFF1E2235),
+                        post.platform.badgeColor.copy(alpha = 0.45f),
+                        Color(0xFF171A26),
                         Color(0xFF0D0F17)
                     )
                 )
@@ -196,27 +96,31 @@ private fun LiveMotionCanvas(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.padding(16.dp)
+            modifier = Modifier.padding(horizontal = 18.dp)
         ) {
-            Surface(color = Color.Black.copy(alpha = 0.65f), shape = RoundedCornerShape(20.dp)) {
+            Surface(
+                color = Color.Black.copy(alpha = 0.65f),
+                shape = RoundedCornerShape(8.dp)
+            ) {
                 Text(
-                    text = if (isPlaying) "▶ PLAYING VIDEO & AUDIO ($quality)" else "PAUSED ($quality)",
+                    text = "${post.platform.label} • $quality • $statusText",
                     color = Color.White,
-                    fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                 )
             }
             Text(
                 text = post.title,
                 color = Color.White,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.titleMedium
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
             )
             Text(
                 text = post.creator,
-                color = Color.White.copy(alpha = 0.85f),
-                style = MaterialTheme.typography.bodySmall
+                color = Color(0xFFF59E0B),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold
             )
         }
     }
@@ -233,11 +137,10 @@ fun PlatformVideoCard(
     var scale by remember { mutableFloatStateOf(1f) }
     var showControls by remember { mutableStateOf(false) }
     var selectedQuality by remember { mutableStateOf("Auto") }
-    var streamPlaying by remember { mutableStateOf(false) }
+    var videoStarted by remember { mutableStateOf(false) }
+    var playerNote by remember { mutableStateOf("Tap Play") }
     var liked by remember { mutableStateOf(false) }
     var connected by remember { mutableStateOf(false) }
-
-    PlayableAudioEngine(isPlaying = isPlayingNow && !streamPlaying)
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -257,7 +160,8 @@ fun PlatformVideoCard(
                     }
                     .clickable {
                         if (!isPlayingNow) {
-                            streamPlaying = false
+                            videoStarted = false
+                            playerNote = "Loading Stream..."
                             onPlayClick()
                         } else {
                             showControls = !showControls
@@ -265,29 +169,36 @@ fun PlatformVideoCard(
                     },
                 contentAlignment = Alignment.Center
             ) {
-                if (isPlayingNow) {
-                    LiveMotionCanvas(
-                        post = post,
-                        quality = selectedQuality,
-                        isPlaying = true,
-                        zoomScale = scale
-                    )
+                VideoPosterBanner(
+                    post = post,
+                    quality = selectedQuality,
+                    isPlaying = isPlayingNow,
+                    statusText = if (isPlayingNow) playerNote else "Ready"
+                )
 
+                if (isPlayingNow) {
                     key(post.id, post.videoUri) {
                         AndroidView(
                             factory = { ctx ->
                                 VideoView(ctx).apply {
+                                    setZOrderMediaOverlay(true)
+                                    val controller = MediaController(ctx)
+                                    controller.setAnchorView(this)
+                                    setMediaController(controller)
                                     setOnPreparedListener { mp ->
-                                        streamPlaying = true
+                                        videoStarted = true
+                                        playerNote = "Playing"
                                         mp.isLooping = true
                                         mp.setVolume(1f, 1f)
                                         start()
                                     }
                                     setOnErrorListener { _, _, _ ->
-                                        streamPlaying = false
+                                        videoStarted = false
+                                        playerNote = "Stream Unavailable (Info Shown)"
                                         true
                                     }
                                     setVideoURI(Uri.parse(post.videoUri))
+                                    requestFocus()
                                 }
                             },
                             modifier = Modifier
@@ -295,27 +206,26 @@ fun PlatformVideoCard(
                                 .graphicsLayer(
                                     scaleX = scale,
                                     scaleY = scale,
-                                    alpha = if (streamPlaying) 1f else 0f
+                                    alpha = if (videoStarted) 1f else 0f
                                 )
                         )
                     }
                 } else {
-                    LiveMotionCanvas(
-                        post = post,
-                        quality = selectedQuality,
-                        isPlaying = false,
-                        zoomScale = scale
-                    )
                     Surface(
                         color = post.platform.badgeColor,
                         shape = RoundedCornerShape(50),
-                        modifier = Modifier.size(64.dp).clickable {
-                            streamPlaying = false
-                            onPlayClick()
-                        }
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(top = 64.dp)
+                            .size(56.dp)
+                            .clickable {
+                                videoStarted = false
+                                playerNote = "Loading Stream..."
+                                onPlayClick()
+                            }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.PlayArrow, "Play", tint = Color.White, modifier = Modifier.size(36.dp))
+                            Icon(Icons.Default.PlayArrow, "Play", tint = Color.White, modifier = Modifier.size(32.dp))
                         }
                     }
                 }
@@ -326,7 +236,7 @@ fun PlatformVideoCard(
                     modifier = Modifier.align(Alignment.TopStart).padding(10.dp)
                 ) {
                     Text(
-                        text = "${post.platform.label} Mode",
+                        text = post.platform.label,
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.labelMedium,
@@ -342,7 +252,7 @@ fun PlatformVideoCard(
                         color = Color.Black.copy(alpha = 0.75f),
                         shape = RoundedCornerShape(50),
                         modifier = Modifier
-                            .size(42.dp)
+                            .size(40.dp)
                             .clickable {
                                 val audioManager = context.getSystemService(android.content.Context.AUDIO_SERVICE) as AudioManager
                                 audioManager.adjustStreamVolume(
@@ -361,9 +271,9 @@ fun PlatformVideoCard(
                         color = Color.Black.copy(alpha = 0.75f),
                         shape = RoundedCornerShape(50),
                         modifier = Modifier
-                            .size(42.dp)
+                            .size(40.dp)
                             .clickable {
-                                streamPlaying = false
+                                videoStarted = false
                                 onPlayClick()
                             }
                     ) {
