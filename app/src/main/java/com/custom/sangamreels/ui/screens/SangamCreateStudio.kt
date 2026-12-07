@@ -151,17 +151,14 @@ fun SangamCreateStudioView(
 
         fun buildPost(goToReels: Boolean): SangamVideoPost {
             val finalTitle = videoTitle.trim().ifBlank { "${activePlatform.label} $createType • $selectedSong" }
-            val finalDesc = videoDescription.trim().ifBlank { "${activePlatform.label} Creator • $cropMode" }
+            val finalDesc = videoDescription.trim().ifBlank { "${activePlatform.label} Creator • $cropMode • $selectedFilter • $durationMode" }
             return SangamVideoPost(
                 id = "studio_${activePlatform.name}_${allVideosCount + 1}",
                 title = finalTitle,
                 creator = "$finalDesc • $selectedSong",
                 platform = activePlatform,
                 videoUri = "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
-                likes = 1,
-                isReel = goToReels,
-                filterTag = selectedFilter,
-                durationMode = durationMode
+                likes = 1
             )
         }
 
