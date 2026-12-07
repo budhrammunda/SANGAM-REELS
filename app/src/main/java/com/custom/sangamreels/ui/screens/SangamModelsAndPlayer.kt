@@ -3,6 +3,7 @@ package com.custom.sangamreels.ui.screens
 import android.net.Uri
 import android.widget.MediaController
 import android.widget.VideoView
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -12,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -69,6 +71,82 @@ val SampleVideos = listOf(
 )
 
 @Composable
+private fun LiveMotionStage(
+    accentColor: Color,
+    title: String,
+    quality: String,
+    isPlaying: Boolean,
+    zoomScale: Float
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "sangam_motion")
+    val pulse by infiniteTransition.animateFloat(
+        initialValue = 0.92f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulse"
+    )
+    val shift by infiniteTransition.animateFloat(
+        initialValue = -18f,
+        targetValue = 18f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1800, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "shift"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer(
+                scaleX = zoomScale * (if (isPlaying) pulse else 1f),
+                scaleY = zoomScale * (if (isPlaying) pulse else 1f),
+                translationX = if (isPlaying) shift else 0f
+            )
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        accentColor.copy(alpha = 0.42f),
+                        Color(0xFF171A26),
+                        Color(0xFF0D0F17)
+                    )
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(16.dp)
+        ) {
+            Surface(color = Color.Black.copy(alpha = 0.55f), shape = RoundedCornerShape(20.dp)) {
+                Text(
+                    text = if (isPlaying) "● PLAYING ($quality)" else "PAUSED ($quality)",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                )
+            }
+            Text(
+                text = title,
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                text = "Tap to Toggle Play/Pause • Pinch to Zoom",
+                color = Color.White.copy(alpha = 0.8f),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+}
+
+@Composable
 private fun PlatformVideoCard(
     post: SangamVideoPost,
     height: Dp,
@@ -78,8 +156,7 @@ private fun PlatformVideoCard(
     var scale by remember { mutableFloatStateOf(1f) }
     var showControls by remember { mutableStateOf(false) }
     var selectedQuality by remember { mutableStateOf("Auto") }
-    var isBuffering by remember { mutableStateOf(false) }
-    var errorMsg by remember { mutableStateOf<String?>(null) }
+    var streamReady by remember { mutableStateOf(false) }
     var liked by remember { mutableStateOf(false) }
     var connected by remember { mutableStateOf(false) }
 
@@ -93,7 +170,7 @@ private fun PlatformVideoCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(height)
-                    .background(Brush.verticalGradient(listOf(Color(0xFF1E2235), Color(0xFF0D0F17))))
+                    .background(Color(0xFF0D0F17))
                     .pointerInput(Unit) {
                         detectTransformGestures { _, _, zoom, _ ->
                             scale = (scale * zoom).coerceIn(1f, 3.5f)
@@ -101,8 +178,7 @@ private fun PlatformVideoCard(
                     }
                     .clickable {
                         if (!isPlayingNow) {
-                            isBuffering = true
-                            errorMsg = null
+                            streamReady = false
                             onPlayClick()
                         } else {
                             showControls = !showControls
@@ -110,6 +186,46 @@ private fun PlatformVideoCard(
                     },
                 contentAlignment = Alignment.Center
             ) {
+                LiveMotionStage(
+                    accentColor = post.platform.badgeColor,
+                    title = post.title,
+                    quality = selectedQuality,
+                    isPlaying = isPlayingNow,
+                    zoomScale = scale
+                )
+
+                if (isPlayingNow) {
+                    key(post.id, post.videoUri) {
+                        AndroidView(
+                            factory = { ctx ->
+                                VideoView(ctx).apply {
+                                    val controller = MediaController(ctx)
+                                    controller.setAnchorView(this)
+                                    setMediaController(controller)
+                                    setOnPreparedListener { mp ->
+                                        streamReady = true
+                                        mp.isLooping = true
+                                        start()
+                                    }
+                                    setOnErrorListener { _, _, _ ->
+                                        streamReady = false
+                                        true
+                                    }
+                                    setVideoURI(Uri.parse(post.videoUri))
+                                    requestFocus()
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer(
+                                    scaleX = scale,
+                                    scaleY = scale,
+                                    alpha = if (streamReady) 1f else 0f
+                                )
+                        )
+                    }
+                }
+
                 Surface(
                     color = post.platform.badgeColor,
                     shape = RoundedCornerShape(8.dp),
@@ -124,105 +240,66 @@ private fun PlatformVideoCard(
                     )
                 }
 
-                if (isPlayingNow) {
-                    key(post.id, post.videoUri) {
-                        AndroidView(
-                            factory = { ctx ->
-                                VideoView(ctx).apply {
-                                    val controller = MediaController(ctx)
-                                    controller.setAnchorView(this)
-                                    setMediaController(controller)
-                                    setOnPreparedListener { mp ->
-                                        isBuffering = false
-                                        errorMsg = null
-                                        mp.isLooping = true
-                                        start()
-                                    }
-                                    setOnErrorListener { _, what, extra ->
-                                        isBuffering = false
-                                        errorMsg = "Video play nahi ho paya ($what/$extra). Net check karein."
-                                        true
-                                    }
-                                    setVideoURI(Uri.parse(post.videoUri))
-                                    requestFocus()
-                                    start()
-                                }
-                            },
-                            modifier = Modifier.fillMaxSize().graphicsLayer(scaleX = scale, scaleY = scale)
+                Surface(
+                    color = Color.Black.copy(alpha = 0.65f),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(10.dp)
+                        .size(44.dp)
+                        .clickable { onPlayClick() }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (isPlayingNow) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = "Play/Pause",
+                            tint = Color.White
                         )
                     }
+                }
 
-                    if (isBuffering && errorMsg == null) {
-                        Surface(color = Color.Black.copy(alpha = 0.75f), shape = RoundedCornerShape(10.dp)) {
-                            Text(
-                                text = "Starting ${post.platform.label} Player...",
-                                color = Color.White,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                if (showControls) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)
+                    ) {
+                        listOf("Auto", "720p", "1080p", "4K").forEach { q ->
+                            FilterChip(
+                                selected = selectedQuality == q,
+                                onClick = { selectedQuality = q },
+                                label = { Text(q) }
                             )
                         }
-                    }
-                    if (errorMsg != null) {
-                        Text(errorMsg!!, color = Color(0xFFF59E0B), modifier = Modifier.padding(16.dp))
-                    }
-                    if (showControls) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)
-                        ) {
-                            listOf("Auto", "720p", "1080p", "4K").forEach { q ->
-                                FilterChip(
-                                    selected = selectedQuality == q,
-                                    onClick = { selectedQuality = q },
-                                    label = { Text(q) }
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Surface(
-                            color = post.platform.badgeColor,
-                            shape = RoundedCornerShape(50),
-                            modifier = Modifier.size(64.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.PlayArrow, "Play", tint = Color.White, modifier = Modifier.size(36.dp))
-                            }
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text("Play ${post.platform.label} Video ($selectedQuality)", color = Color.White, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
 
-            if (!isPlayingNow || showControls) {
-                Column(Modifier.padding(12.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth()
+            Column(Modifier.padding(12.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(post.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        Text(post.creator, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                    }
+                    Button(
+                        onClick = { connected = !connected },
+                        colors = ButtonDefaults.buttonColors(containerColor = post.platform.badgeColor)
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(post.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                            Text(post.creator, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-                        }
-                        Button(
-                            onClick = { connected = !connected },
-                            colors = ButtonDefaults.buttonColors(containerColor = post.platform.badgeColor)
-                        ) {
-                            Text(if (connected) post.platform.actionDone else post.platform.actionIdle)
-                        }
+                        Text(if (connected) post.platform.actionDone else post.platform.actionIdle)
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        FilterChip(
-                            selected = liked,
-                            onClick = { liked = !liked },
-                            label = { Text("Like (${post.likes + if (liked) 1 else 0})") },
-                            leadingIcon = { Icon(Icons.Default.Favorite, "Like") }
-                        )
-                        Text("Pinch to Zoom", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
-                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FilterChip(
+                        selected = liked,
+                        onClick = { liked = !liked },
+                        label = { Text("Like (${post.likes + if (liked) 1 else 0})") },
+                        leadingIcon = { Icon(Icons.Default.Favorite, "Like") }
+                    )
+                    Text("Pinch to Zoom", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
                 }
             }
         }
