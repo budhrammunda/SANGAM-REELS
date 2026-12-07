@@ -4,54 +4,32 @@ import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import com.custom.sangamreels.ui.screens.LoginGateScreen
-import com.custom.sangamreels.ui.screens.SangamMainShell
+import androidx.activity.enableEdgeToEdge
+import com.custom.sangamreels.ui.screens.SangamAppRoot
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
 
         val prefs = getSharedPreferences("sangam_reels_prefs", Context.MODE_PRIVATE)
-        val initiallyLoggedIn = prefs.getBoolean("is_logged_in", false)
+        val savedLoggedIn = prefs.getBoolean("logged_in", false)
+        val savedUserId = prefs.getString("user_id", "") ?: ""
+        val savedDarkMode = prefs.getBoolean("dark_mode", true)
 
         setContent {
-            MaterialTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    var isLoggedIn by remember { mutableStateOf(initiallyLoggedIn) }
-
-                    if (!isLoggedIn) {
-                        LoginGateScreen(
-                            onLoginSuccess = { mobileOrId, dob, password ->
-                                prefs.edit()
-                                    .putBoolean("is_logged_in", true)
-                                    .putString("saved_id", mobileOrId)
-                                    .putString("saved_dob", dob)
-                                    .putString("saved_password", password)
-                                    .apply()
-                                isLoggedIn = true
-                            }
-                        )
-                    } else {
-                        SangamMainShell(
-                            onLogout = {
-                                prefs.edit().putBoolean("is_logged_in", false).apply()
-                                isLoggedIn = false
-                            }
-                        )
-                    }
+            SangamAppRoot(
+                initialLoggedIn = savedLoggedIn,
+                initialUserId = savedUserId,
+                initialDarkMode = savedDarkMode,
+                onSaveSession = { loggedIn, userId, darkMode ->
+                    prefs.edit()
+                        .putBoolean("logged_in", loggedIn)
+                        .putString("user_id", userId)
+                        .putBoolean("dark_mode", darkMode)
+                        .apply()
                 }
-            }
+            )
         }
     }
 }
