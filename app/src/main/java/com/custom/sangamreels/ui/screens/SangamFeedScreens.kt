@@ -111,10 +111,11 @@ private fun FriendsAndCommunityStatusHub(
         }
 
         (friendStatuses + videos).forEach { post ->
-            VideoListFeed(
-                posts = listOf(post),
-                activeVideoId = activeVideoId,
-                onSelectActiveVideo = onSelectActiveVideo
+            PlatformVideoCard(
+                post = post,
+                height = 240.dp,
+                isPlayingNow = activeVideoId == post.id,
+                onPlayClick = { onSelectActiveVideo(post.id) }
             )
         }
     }
