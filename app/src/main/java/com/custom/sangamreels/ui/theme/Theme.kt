@@ -36,7 +36,12 @@ fun SangamReelsTheme(
     darkTheme: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) SangamDarkColorScheme else SangamLightColorScheme
+    val colorScheme = if (darkTheme) {
+        SangamDarkColorScheme
+    } else {
+        SangamLightColorScheme
+    }
+
     MaterialTheme(
         colorScheme = colorScheme,
         content = content
