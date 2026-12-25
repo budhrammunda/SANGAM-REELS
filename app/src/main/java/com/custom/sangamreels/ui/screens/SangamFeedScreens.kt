@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.custom.sangamreels.model.PlatformStyle
 import java.util.Locale
 
 private val FeedDark = darkColorScheme(primary = Color(0xFF6366F1), secondary = Color(0xFFF59E0B), background = Color(0xFF0D0F17), surface = Color(0xFF171A26), onPrimary = Color.White, onSecondary = Color.Black, onBackground = Color.White, onSurface = Color.White)
@@ -194,8 +195,8 @@ fun SangamMainScreenContent(
         ) { pad ->
             Box(Modifier.fillMaxSize().padding(pad)) {
                 when (selectedTab) {
-                    0 -> VideoListFeed(videos, activeVideoId, onSelectActiveVideo)
-                    1 -> VideoListFeed(videos.filter { it.platform == PlatformStyle.INSTAGRAM }.ifEmpty { videos.reversed() }, activeVideoId, onSelectActiveVideo)
+                    0 -> VideoListFeed(videos = videos)
+                    1 -> VideoListFeed(videos = videos.filter { it.platform == PlatformStyle.INSTAGRAM }.ifEmpty { videos.reversed() })
                     2 -> SangamCreateStudioView(
                         context = context,
                         allVideosCount = allVideosCount,
