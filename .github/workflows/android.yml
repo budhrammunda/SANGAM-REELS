@@ -2,7 +2,7 @@ name: Build SANGAM REELS APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches: ["main"]
   workflow_dispatch:
 
 jobs:
@@ -30,4 +30,3 @@ jobs:
         with:
           name: sangam-reels-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
-          
